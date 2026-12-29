@@ -1,14 +1,14 @@
-const CACHE_NAME = 'midnight-talk-quest-v50-original-pixel-banner-645-20261105';
+const CACHE_NAME = 'midnight-talk-quest-v55-1000-yearend-six-banner-20261229';
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./index.html?v=49",
+  "./index.html?v=55",
   "./style.css",
-  "./style.css?v=49",
+  "./style.css?v=55",
   "./script.js",
-  "./script.js?v=49",
+  "./script.js?v=55",
   "./manifest.webmanifest",
-  "./manifest.webmanifest?v=49",
+  "./manifest.webmanifest?v=55",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
   "./assets/tsuyoshi.png",
@@ -16,6 +16,8 @@ const APP_SHELL = [
   "./assets/take.png",
   "./assets/taro.png",
   "./assets/kazu.png",
+ "./assets/yuka.png",
+ "./assets/risa.png",
   "./assets/pixel-night-banner.png"
 ];
 self.addEventListener('install', event => {
@@ -38,7 +40,7 @@ self.addEventListener('fetch', event => {
     }
     return response;
   }).catch(async()=>{
-    return (await caches.match(request)) || (await caches.match('./index.html')) || Response.error();
+    return (await caches.match(request)) || (request.mode==='navigate' ? await caches.match('./index.html') : await caches.match(pathname)) || Response.error();
   }));
  } else {
   event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {

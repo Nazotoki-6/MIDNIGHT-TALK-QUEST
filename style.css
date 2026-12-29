@@ -693,3 +693,26 @@ html.mtq-phone-layout .game-hero .mobile-game-title {display:none!important;}
     line-height:1.53!important;
   }
 }
+
+#participants{border:1px solid #526888;border-radius:8px;padding:8px;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}#participants label{white-space:nowrap;font-size:13px}#participants input{accent-color:#75e5d1}#participantStatus{color:#75e5d1}.extra-party{display:flex;justify-content:center;gap:20px}.extra-player{font-size:12px;text-align:center}.extra-player img{width:40px;height:50px;object-fit:contain;display:block;image-rendering:pixelated}.extra-player[hidden]{display:none}
+
+/* v53: Compact mode / category selector; keep the original banner and card layout. */
+.filters{column-gap:8px;row-gap:8px}
+#topicMode,#category{min-width:0;max-width:100%;font-size:13px}
+@media(max-width:600px){
+ .filters{display:grid;grid-template-columns:3.7em minmax(0,1fr);width:min(100%,340px);margin-inline:auto;text-align:left;align-items:center}
+ .filters label{white-space:nowrap}
+ .filters select{width:100%;min-width:0;min-height:36px;padding:6px 8px}
+}
+
+/* v54: Use the supplied transparent character art at a legible size. */
+.extra-player img{width:46px;height:64px;image-rendering:auto;margin:0 auto 3px}
+.extra-player{font-weight:800}
+.selected-player img[alt="ゆか"],.selected-player img[alt="りさ"],.reaction-area img[alt="ゆか"],.reaction-area img[alt="りさ"]{image-rendering:auto}
+@media(max-width:600px){.extra-player img{width:40px;height:56px}}
+
+/* v55: The main banner is the complete six-character pixel-art party.
+   Do not put small character thumbnails below the artwork. */
+.game-hero .hero-art{width:100%;height:auto;display:block;object-fit:contain}
+.game-hero .mobile-game-title{display:none!important}
+.mobile-party{grid-template-columns:repeat(6,minmax(0,1fr))}

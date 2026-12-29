@@ -2,7 +2,7 @@
   "id": "./",
   "name": "MIDNIGHT TALK QUEST",
   "short_name": "TALK QUEST",
-  "description": "幼なじみ4人のための会話お題カード。全645問。iPhoneの日本語改行を改善。",
+  "description": "6人で楽しむ会話お題カード。全1000問・2026年末特集100問。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
