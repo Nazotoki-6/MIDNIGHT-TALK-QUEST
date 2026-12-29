@@ -21,9 +21,9 @@ function syncCategories(){
  $('category').value=options.includes(old)?old:'すべて';
 }
 try{const k='mtq-v53-yearend-migrated';if(localStorage.getItem(k)!=='yes'){const changed=new Set(DATA.filter(t=>t.yearEnd).map(t=>t.id));seen=seen.filter(id=>!changed.has(id));localStorage.setItem(KEY,JSON.stringify(seen));localStorage.setItem(k,'yes');}}catch{}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(seen.slice(-1000)))}catch{}}function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}// 同じ6枚にジャンルや近い話題が重ならないようにする。
-// v45: The number of cards and the grid MUST use one shared phone-mode state.
-// On iPhone, portrait (and landscape) always uses four cards in a 2 x 2 grid.
+function save(){try{localStorage.setItem(KEY,JSON.stringify(seen.slice(-1000)))}catch{}}function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}// 同じ3枚にジャンルや近い話題が重ならないようにする。
+// v56: Three topic cards per batch on every device.
+// Phone mode changes only the responsive arrangement.
 // Viewport width fallback covers iPhone browsers that obscure their user agent.
 const PHONE_CARD_QUERY='(max-width: 600px)';
 function isPhoneLayout(){
@@ -36,7 +36,7 @@ function isPhoneLayout(){
 function cardsPerBatch(){
   const mobile=isPhoneLayout();
   document.documentElement.classList.toggle('mtq-phone-layout',mobile);
-  return mobile?4:6;
+  return 3;
 }
 const THEME_GROUPS={
  '人生観':'人生観',
@@ -187,30 +187,86 @@ function setReadableQuestion(el,topic){
   el.dataset.originalQuestion=topic.q;
   el.textContent=topic.q;
 }
-function layoutQuestion(el){
-  const text=el.dataset.originalQuestion;
-  if(!text)return;
-  el.replaceChildren();
-  el.style.removeProperty('--mtq-question-font-size');
-  // Measure using the actual rendered card width (including the iPhone safe-area).
-  const width=Math.max(65,el.getBoundingClientRect().width-3);
-  const words=mtqWordUnits(text);
-  // First split long expressions at natural word boundaries; avoid shrinking all text.
-  let pieces=words.flatMap(x=>mtqSplitLongUnit(x,el,width));
-  const longest=Math.max(0,...pieces.map(x=>mtqGetTextWidth(x,el)));
-  if(longest>width){
-    const computed=parseFloat(getComputedStyle(el).fontSize);
-    const minSize=el.id==='question'?18:11.5;
-    const target=Math.max(minSize,computed*(width/longest)*.97);
-    el.style.setProperty('--mtq-question-font-size',target.toFixed(2)+'px');
+// v57: balance the lines at Japanese word boundaries, not at arbitrary characters.
+// Never insert line breaks into the stored question or drop its punctuation.
+function mtqBalancedLines(pieces, el, width){
+ const n=pieces.length;
+ if(!n)return [];
+ const widths=pieces.map(p=>mtqGetTextWidth(p,el));
+ const spacing=parseFloat(getComputedStyle(el).letterSpacing)||0;
+ const sums=[0];for(const x of widths)sums.push(sums[sums.length-1]+x);
+ const lineWidth=(i,j)=>sums[j]-sums[i]+Math.max(0,j-i-1)*spacing;
+ if(widths.some(w=>w>width))return null;
+ // Establish the fewest lines that fit, then pick the most natural breaks among them.
+ let count=1,from=0;
+ for(let j=1;j<=n;j++){
+  if(lineWidth(from,j)>width){count++;from=j-1;}
+ }
+ if(count===1)return [pieces.join('')];
+ const ideal=lineWidth(0,n)/count, penalty=(i,j)=>{
+   const w=lineWidth(i,j), text=pieces.slice(i,j).join(''), last=pieces[j-1];
+   let cost=Math.pow((w-ideal)/width,2);
+   if(j<n){
+     if(/[、，。！？!?：:]\s*$/u.test(last))cost-=0.10;
+     // Keep possessive/modifier expressions and connecting particles with what follows.
+     else if(/(?:の|な|という|といった|に対する|についての|にとっての)$/u.test(last))cost+=0.16;
+     if(MTQ_ENDING.test(pieces[j])||MTQ_PUNCTUATION.test(pieces[j]))cost+=0.75;
+   }
+   // Don't leave a tiny "〜？" fragment dangling on a final line.
+   if(j===n && w<ideal*0.56)cost+=0.5*Math.pow(1-w/ideal,2);
+   if(j===n && [...text].length<4)cost+=0.5;
+   return cost;
+ };
+ const solve=(rows)=>{
+  const dp=Array.from({length:rows+1},()=>Array(n+1).fill(Infinity));
+  const prev=Array.from({length:rows+1},()=>Array(n+1).fill(-1));dp[0][0]=0;
+  for(let row=1;row<=rows;row++){
+   for(let j=row;j<=n;j++){
+    for(let i=j-1;i>=row-1;i--){
+     if(lineWidth(i,j)>width)break;
+     const cost=dp[row-1][i]+penalty(i,j);
+     if(cost<dp[row][j]){dp[row][j]=cost;prev[row][j]=i;}
+    }
+   }
   }
+  if(!Number.isFinite(dp[rows][n]))return null;
+  const lines=[];let j=n;
+  for(let row=rows;row>0;row--){let i=prev[row][j];lines.unshift(pieces.slice(i,j).join(''));j=i;}
+  return lines;
+ };
+ return solve(count) || solve(count+1);
+}
+function layoutQuestion(el){
+ const text=el.dataset.originalQuestion;
+ if(!text)return;
+ el.replaceChildren();
+ el.style.removeProperty('--mtq-question-font-size');
+ const width=Math.max(65,el.getBoundingClientRect().width-8);
+ const words=mtqWordUnits(text);
+ let pieces=words.flatMap(x=>mtqSplitLongUnit(x,el,width));
+ // Most cards retain the larger caption font. Only a truly oversized word may shrink.
+ const longest=Math.max(0,...pieces.map(x=>mtqGetTextWidth(x,el)));
+ if(longest>width){
+  const computed=parseFloat(getComputedStyle(el).fontSize);
+  const target=Math.max(el.id==='question'?18:15,computed*(width/longest)*.96);
+  el.style.setProperty('--mtq-question-font-size',target.toFixed(2)+'px');
   pieces=words.flatMap(x=>mtqSplitLongUnit(x,el,width));
-  const fragment=document.createDocumentFragment();
-  pieces.forEach(part=>{
-    const span=document.createElement('span');span.className='mtq-word-unit';span.textContent=part;
-    fragment.appendChild(span);
-  });
-  el.appendChild(fragment);
+ }
+ const lines=mtqBalancedLines(pieces,el,width);
+ const fragment=document.createDocumentFragment();
+ if(lines){
+  for(const line of lines){
+   const span=document.createElement('span');
+   span.className='mtq-balanced-line';span.textContent=line;
+   fragment.appendChild(span);
+  }
+ }else{
+  // A long imported headline can contain one unusually long unbroken word.
+  // Fall back to normal browser wrapping rather than clipping or hiding text.
+  const span=document.createElement('span');
+  span.className='mtq-fallback-line';span.textContent=text;fragment.appendChild(span);
+ }
+ el.appendChild(fragment);
 }
 
 function render(){
@@ -229,7 +285,7 @@ function render(){
  $('remaining').textContent=batch.length+'枚の議題 ／ 未選択 '+batch.filter(x=>!x.used).length+'枚';
  $('refresh').textContent='↻ NEXT '+n+' TOPICS';
  el.setAttribute('aria-label',batch.length+'枚の話題カード');
- const introCount=$('introCount');if(introCount)introCount.textContent='全1000問 ／ 対象'+allowed().length+'問から'+n+'つの議題を表示。';
+ const introCount=$('introCount');if(introCount)introCount.textContent='全1000問 ／ 対象'+allowed().length+'問から'+batch.length+'つの議題を表示。';
 }
 function show(t){active=t;$('revealTag').textContent='本日の議題 ／ '+t.cat;$('question').dataset.originalQuestion=t.q;$('question').textContent=t.q;$('followup').textContent='まずは全員の答えを聞いてみよう。';const deep=$('deepPrompts');deep.replaceChildren();deepQuestions(t).forEach((prompt,i)=>{const li=document.createElement('li');li.textContent=prompt;deep.append(li)});$('speaker').textContent='全員で話してみよう！';$('selectedPlayer').hidden=true;$('overlay').hidden=false;layoutQuestion($('question'));document.body.style.overflow='hidden';$('close').focus()}function openCard(i){let t=batch[i];if(!t)return;t.used=true;if(!seen.includes(t.id))seen.push(t.id);save();render();show(t)}function close(){ $('overlay').hidden=true;document.body.style.overflow='';}$('refresh').onclick=newBatch;$('category').onchange=newBatch;$('close').onclick=close;$('backdrop').onclick=close;$('another').onclick=()=>{close();if(batch.every(t=>t.used))newBatch();document.getElementById('cards').scrollIntoView({behavior:'smooth',block:'center'})};$('chooseSpeaker').onclick=()=>{const i=Math.floor(Math.random()*names.length);$('speaker').textContent='最初に話すのは…… '+names[i]+'！';const box=$('selectedPlayer');box.replaceChildren();const img=document.createElement('img');img.src='assets/'+activeKeys()[i]+'.png';img.alt=names[i];const span=document.createElement('span');span.textContent='PLAYER '+String(i+1)+' READY';box.append(img,span);box.hidden=false;};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('overlay').hidden)close()});$('makeNews').onclick=()=>{let txt=$('headline').value.trim();if(!txt){$('headline').focus();return}show({cat:'持ち込みニュース',q:'「'+txt+'」について、みんなはどう思う？',sub:'賛成？ 反対？ 自分の生活にどう関係する？'})};
 function fitAllCards(){

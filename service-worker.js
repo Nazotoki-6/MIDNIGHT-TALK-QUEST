@@ -1,14 +1,14 @@
-const CACHE_NAME = 'midnight-talk-quest-v55-1000-yearend-six-banner-20261229';
+const CACHE_NAME = 'midnight-talk-quest-v57-1000-yearend-readable-cards-20261229';
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./index.html?v=55",
+  "./index.html?v=57",
   "./style.css",
-  "./style.css?v=55",
+  "./style.css?v=57",
   "./script.js",
-  "./script.js?v=55",
+  "./script.js?v=57",
   "./manifest.webmanifest",
-  "./manifest.webmanifest?v=55",
+  "./manifest.webmanifest?v=57",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
   "./assets/tsuyoshi.png",
